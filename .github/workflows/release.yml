@@ -1,0 +1,32 @@
+name: Release Wasm video codecs
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install Emscripten 7.0.4
+        run: |
+          git clone https://github.com/emscripten-core/emsdk.git emsdk
+          git -C emsdk checkout --detach 85ff651509646e1a318dcaf2a2abec4489c2be37
+          emsdk/emsdk install 7.0.4
+          emsdk/emsdk activate 7.0.4
+      - name: Build and package the codecs
+        run: |
+          source emsdk/emsdk_env.sh
+          ./build-codecs.sh
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.tar.gz dist/SHA256SUMS --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
