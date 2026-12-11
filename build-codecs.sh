@@ -36,6 +36,20 @@ fi
         --extra-cflags="-pthread -fPIC $signature_flag" --extra-ldflags=-pthread
     emmake make -j4 install
 )
+(
+    cd "$work/ffmpeg"
+    if [[ -f ffbuild/config.mak ]] && ! grep -Fq -- "$signature_flag" ffbuild/config.mak; then
+        emmake make clean
+    fi
+    export EM_PKG_CONFIG_PATH="$prefix/lib/pkgconfig" PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig" PKG_CONFIG_PATH=
+    emconfigure ./configure --prefix="$prefix" --cc=emcc --cxx=em++ --extra-cxxflags="$signature_flag" --ar=emar \
+        --ranlib=emranlib --nm=emnm --arch=wasm32 --target-os=none --enable-cross-compile \
+        --enable-static --disable-shared --disable-programs --disable-doc --disable-debug \
+        --disable-autodetect --disable-network --disable-asm --disable-avdevice --disable-avfilter \
+        --enable-pthreads --enable-gpl --enable-libx264 --pkg-config-flags=--static \
+        --extra-cflags="-pthread -fPIC $signature_flag" --extra-ldflags=-pthread
+    emmake make -j4 install
+)
 
 stage=$(mktemp -d "$work/package.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
@@ -54,7 +68,10 @@ cp "$work/x264/COPYING" "$stage/$package/licenses/x264-COPYING"
 cp "$root/README.md" "$stage/$package/"
 
 for lib in avcodec avformat avutil swresample swscale x264; do
-    test -s "$stage/$package/lib/lib$lib.a"
+    if [[ ! -s "$stage/$package/lib/lib$lib.a" ]]; then
+        echo "The codec build did not install lib$lib.a." >&2
+        exit 1
+    fi
 done
 PKG_CONFIG_PATH= PKG_CONFIG_LIBDIR="$stage/$package/lib/pkgconfig" \
     pkg-config --static --cflags --libs libavformat libavcodec libswscale libswresample libavutil x264
@@ -65,17 +82,3 @@ cp "$root/build-codecs.sh" "$root/README.md" "$root/LICENSE" "$stage/$package-so
 tar -czf "$dist/$package.tar.gz" -C "$stage" "$package"
 tar -czf "$dist/$package-source.tar.gz" -C "$stage" "$package-source"
 (cd "$dist" && shasum -a 256 "$package.tar.gz" "$package-source.tar.gz" > SHA256SUMS)
-(
-    cd "$work/ffmpeg"
-    if [[ -f ffbuild/config.mak ]] && ! grep -Fq -- "$signature_flag" ffbuild/config.mak; then
-        emmake make clean
-    fi
-    export EM_PKG_CONFIG_PATH="$prefix/lib/pkgconfig" PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig" PKG_CONFIG_PATH=
-    emconfigure ./configure --prefix="$prefix" --cc=emcc --cxx=em++ --extra-cxxflags="$signature_flag" --ar=emar \
-        --ranlib=emranlib --nm=emnm --arch=wasm32 --target-os=none --enable-cross-compile \
-        --enable-static --disable-shared --disable-programs --disable-doc --disable-debug \
-        --disable-autodetect --disable-network --disable-asm --disable-avdevice --disable-avfilter \
-        --enable-pthreads --enable-gpl --enable-libx264 --pkg-config-flags=--static \
-        --extra-cflags="-pthread -fPIC $signature_flag" --extra-ldflags=-pthread
-    emmake make -j4 install
-)
