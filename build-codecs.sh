@@ -55,6 +55,7 @@ stage=$(mktemp -d "$work/package.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/$package/licenses" "$stage/$package-source"
 cp -R "$prefix/." "$stage/$package/"
+cp -R "$root/include/wasm-video-codecs" "$stage/$package/include/"
 # Resolve paths relative to the extracted SDK rather than the build machine.
 for config in "$stage/$package"/lib/pkgconfig/*.pc; do
     sed -e 's@^prefix=.*@prefix=${pcfiledir}/../..@' \
@@ -79,6 +80,7 @@ PKG_CONFIG_PATH= PKG_CONFIG_LIBDIR="$stage/$package/lib/pkgconfig" \
 git -C "$work/ffmpeg" archive --prefix=ffmpeg/ "$ffmpeg_revision" | tar -xf - -C "$stage/$package-source"
 git -C "$work/x264" archive --prefix=x264/ "$x264_revision" | tar -xf - -C "$stage/$package-source"
 cp "$root/build-codecs.sh" "$root/README.md" "$root/LICENSE" "$stage/$package-source/"
+cp -R "$root/include" "$stage/$package-source/"
 tar -czf "$dist/$package.tar.gz" -C "$stage" "$package"
 tar -czf "$dist/$package-source.tar.gz" -C "$stage" "$package-source"
 (cd "$dist" && shasum -a 256 "$package.tar.gz" "$package-source.tar.gz" > SHA256SUMS)
